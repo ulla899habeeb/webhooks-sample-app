@@ -14,6 +14,7 @@ const csurf = require('csurf');
 const cookieParser = require("cookie-parser");
 var csp = require("helmet-csp");
 var fs = require("fs");
+var crypto = require("crypto");
 
 app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -23,7 +24,7 @@ app.use(csp({
   // Specify directives as normal.
   directives: {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "'unsafe-inline'"],
+    scriptSrc: ["'self'"],
     styleSrc: ["'self'", "'unsafe-inline'"],
     fontSrc:["'self'"],
     imgSrc: ["'self'"],
@@ -78,16 +79,53 @@ io.on('connection', function(){
     });
 });
 
+/**
+ * Verifies the HMAC signature of incoming webhook requests
+ * @param {string} payload - The raw request body
+ * @param {string} signature - The signature from the request header
+ * @returns {boolean} - True if signature is valid, false otherwise
+ */
+function verifyWebhookSignature(payload, signature) {
+    if (!signature || !config.webhookSecret) {
+        return false;
+    }
+    const expectedSignature = crypto
+        .createHmac('sha256', config.webhookSecret)
+        .update(payload)
+        .digest('hex');
+    // Use timing-safe comparison to prevent timing attacks
+    try {
+        return crypto.timingSafeEqual(
+            Buffer.from(signature),
+            Buffer.from(expectedSignature)
+        );
+    } catch (err) {
+        return false;
+    }
+}
+
 // Handles POST message to "/notifications" endpoint. Updates notifications set, inserts
 // new notification, emit a new event to be captured by front end code
-app.post("/notifications", async function (req, res) {
+app.post("/notifications", express.text({ type: '*/*' }), async function (req, res) {
     try {
+        // Verify webhook signature (HMAC)
+        const signature = req.get('X-ANET-Signature') || req.get('X-Webhook-Signature');
+        const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
+        
+        if (!verifyWebhookSignature(rawBody, signature)) {
+            console.error('Webhook signature verification failed');
+            return res.status(401).json({ error: 'Invalid webhook signature' });
+        }
+
+        // Parse body if it was received as text
+        const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+
         io.emit("newNotification", {
-            eventDetails: (req.body),
+            eventDetails: body,
         });
         var notifications = await updateNotifications();
 
-        notifications = await insertNewNotification(notifications, req.body);
+        notifications = await insertNewNotification(notifications, body);
 
         res.sendStatus(201);
     }catch(err) {

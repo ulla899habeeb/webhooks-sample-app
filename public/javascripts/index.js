@@ -3,6 +3,21 @@
 var socket = io(), maxNotificationCount;
 
 /**
+ * Escapes HTML special characters to prevent XSS attacks
+ * @param {string} str - The string to escape
+ * @returns {string} The escaped string
+ */
+function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/**
  * Triggered when an item is dropdown is selected.
  * Makes current panel content empty
  * Socket listens to capture the initial chart parameter
@@ -176,12 +191,17 @@ function displayEventMessage(eventDetails) {
     var formatedPayload = JSON.stringify(eventDetails, null,"\t")
                            .slice(1,-1);
 
+    // Escape all user-controlled data to prevent XSS attacks
+    var safeEventDate = escapeHtml(eventDate);
+    var safeEventType = escapeHtml(eventDetails.eventType);
+    var safeFormatedPayload = escapeHtml(formatedPayload);
+
     newPanel.innerHTML =
         `<div class="row event-headings" style="background-color: lavender;height: 100px">
-            <div class="col-xs-2">${eventDate}</div>
-            <div class="col-xs-5" style="padding: 0px;text-align: center;word-break: break-all">${eventDetails.eventType}</div>
+            <div class="col-xs-2">${safeEventDate}</div>
+            <div class="col-xs-5" style="padding: 0px;text-align: center;word-break: break-all">${safeEventType}</div>
             <div class="col-xs-5" style="padding: 0px;">
-                <pre style="background-color: palegoldenrod;padding: 0px;margin: 0px auto;height: 100px">${formatedPayload}</pre>
+                <pre style="background-color: palegoldenrod;padding: 0px;margin: 0px auto;height: 100px">${safeFormatedPayload}</pre>
             </div>
         </div>`;
 

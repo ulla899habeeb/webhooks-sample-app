@@ -4,6 +4,7 @@ const dev = {
     apiEndpoint: 'https://apitest.authorize.net/rest/v1',
     apiLoginId: process.env.apiLogin || 'your api login id',
     transactionKey: process.env.transactionKey || 'your transaction key',
+    webhookSecret: process.env.WEBHOOK_SECRET || 'your-webhook-secret-key',
     app: {
         port: parseInt(process.env.PORT) || 9000,
         host: process.env.APP_DB_HOST || '0.0.0.0'
@@ -26,6 +27,7 @@ const test = {
     apiEndpoint: 'https://apitest.authorize.net/rest/v1',
     apiLoginId: process.env.apiLogin || 'your api login id',
     transactionKey: process.env.transactionKey || 'your transaction key',
+    webhookSecret: process.env.WEBHOOK_SECRET || 'your-webhook-secret-key',
     app: {
         port: parseInt(process.env.PORT) || 9000,
         host: process.env.APP_DB_HOST || '0.0.0.0'
